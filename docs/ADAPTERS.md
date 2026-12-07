@@ -213,7 +213,7 @@ Computer use fails closed until both session and prompt turn are bound.
 
 In CLI `in-process` and `daemon` modes, Devin passes a unique per-session `DEVIN_TRACEPARENT` to both the MCP server and its hooks. The relay correlates hooks strictly by matching `DEVIN_TRACEPARENT`, ignoring foreign or uncorrelated hooks without poisoning active sessions.
 
-In direct `devin acp` mode (and any desktop or IDE host that omits `DEVIN_TRACEPARENT`), the variable is absent on both sides. The relay accepts untraceparented hooks only when neither side carries a traceparent and the hook helper verifies that exactly one live untraceparented relay shares the host process; when multiple untraceparented relays share a host PID, delivery fails closed.
+In direct `devin acp` mode (and any desktop or IDE host that omits `DEVIN_TRACEPARENT`), the variable is absent on both sides. The relay accepts untraceparented hooks only when neither side carries a traceparent and the hook helper verifies that exactly one live untraceparented relay shares the host process; when multiple untraceparented relays share a host PID, delivery clears their bindings, interrupts open turns, and fails closed.
 
 ### Instructions, schemas, and first-call output order
 

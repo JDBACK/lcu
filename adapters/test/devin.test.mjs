@@ -158,7 +158,30 @@ test('Devin direct ACP mode (no DEVIN_TRACEPARENT) works cleanly for a single se
   const second = await h.open({ trace: '' });
   assert.equal(h.hook('UserPromptSubmit', 'acp-session-2', 'acp-p2', { trace: '' }), '');
   await assert.rejects(js(second, 'never'), /has not received this session's Devin prompt hook/);
-  await assert.rejects(js(single, 'never-either'), /has not received this prompt's Devin turn hook/);
+  await assert.rejects(js(single, 'never-either'), /has not received this session's Devin prompt hook/);
+});
+
+test('Devin untraceparented ambiguity before Stop interrupts open turns and clears bindings without affecting traced sessions', unix, async t => {
+  const h = host(t);
+  const first = await h.open({ trace: '' });
+  const traced = await h.open({ trace: 'trace-healthy' });
+  h.hook('UserPromptSubmit', 'acp-open', 'acp-p-open', { trace: '' });
+  h.hook('UserPromptSubmit', 'traced-s', 'traced-p', { trace: 'trace-healthy' });
+  assert.equal((await js(first, 'open-call')).content[0].text, 'open-call');
+  assert.equal((await js(traced, 'traced-1')).content[0].text, 'traced-1');
+
+  const second = await h.open({ trace: '' });
+  assert.equal(h.hook('Stop', 'acp-open', 'acp-p-open', { trace: '' }), '');
+  assert.deepEqual(ended(h), [['acp-open', 'acp-p-open', 'Interrupt']]);
+  await assert.rejects(js(first, 'stale-first'), /has not received this session's Devin prompt hook/);
+  await assert.rejects(js(second, 'stale-second'), /has not received this session's Devin prompt hook/);
+
+  assert.equal((await js(traced, 'traced-2')).content[0].text, 'traced-2');
+  h.hook('Stop', 'traced-s', 'traced-p', { trace: 'trace-healthy' });
+  assert.deepEqual(ended(h), [
+    ['acp-open', 'acp-p-open', 'Interrupt'],
+    ['traced-s', 'traced-p', 'Stop'],
+  ]);
 });
 
 test('Devin concurrent sessions are split by traceparent and mixed traced+untraced sessions stay isolated', unix, async t => {

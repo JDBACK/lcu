@@ -169,6 +169,15 @@ export async function runDevinRelay({ env = process.env, directory = controlDire
         if (event === '__probe') {
           return { unscoped: traceparent === null };
         }
+        if (event === '__ambiguous') {
+          if (traceparent !== null) return {};
+          current = undefined;
+          currentPrompt = undefined;
+          currentTurnId = undefined;
+          currentTurnEnded = false;
+          await Promise.allSettled([...sessions.keys()].map(id => finish(id, 'Interrupt')));
+          return {};
+        }
         if (!ownsHook(traceparent, hookTraceparent)) {
           return {};
         }
@@ -234,7 +243,7 @@ export async function runDevinRelay({ env = process.env, directory = controlDire
       return {
         onHook: async (payload) => {
           const result = await onHook(payload);
-          if (payload?.event === '__probe') return result;
+          if (payload?.event === '__probe' || payload?.event === '__ambiguous') return result;
           return ownsHook(traceparent, payload?.traceparent) ? { ...result, lcu_owned: true } : result;
         },
         sessionOf: () => {
@@ -350,8 +359,8 @@ async function deliverToRelays(payload, { directory, parent, ancestors, timeoutM
     let targets = sockets;
     if (!payload.traceparent && sockets.length > 1) {
       const unscoped = [];
+      const unknown = [];
       let anyLive = false;
-      let unknownLive = 0;
       await Promise.all(sockets.map(async socketPath => {
         try {
           const info = await askSocket(socketPath, { event: '__probe' }, Math.min(timeoutMs, 1_000));
@@ -361,12 +370,18 @@ async function deliverToRelays(payload, { directory, parent, ancestors, timeoutM
           if (['ECONNREFUSED', 'ENOENT'].includes(error?.code)) rmSync(socketPath, { force: true });
           else {
             anyLive = true;
-            unknownLive += 1;
+            unknown.push(socketPath);
           }
         }
       }));
       if (!anyLive) continue;
-      if (unscoped.length > 1 || unknownLive > 0) return [{ lcu_ambiguous: true }];
+      if (unscoped.length > 1 || unknown.length > 0) {
+        await Promise.all([
+          ...unscoped.map(socketPath => askSocket(socketPath, { event: '__ambiguous' }, timeoutMs).catch(() => {})),
+          ...unknown.map(socketPath => askSocket(socketPath, { event: '__ambiguous' }, Math.min(timeoutMs, 2_000)).catch(() => {})),
+        ]);
+        return [{ lcu_ambiguous: true }];
+      }
       if (unscoped.length === 0) return [];
       targets = unscoped;
     }
