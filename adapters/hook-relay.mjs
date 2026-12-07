@@ -103,7 +103,7 @@ export async function elicitThroughClient(relay, params, { signal } = {}) {
 /**
  * Run a hook relay on stdio. `hostPid` is the harness process that started it, which also runs the hooks;
  * `createClient` (tests) replaces createCuaClient; `hint(app, lcu)` (optional) replaces the approval hint;
- * `stripBrowserComplete` and `extraAgentHosts` are passed to createCuaClient; `listenEarly` opens the hook
+ * `stripBrowserComplete` is passed to createCuaClient; `listenEarly` opens the hook
  * socket before `client.connect()` finishes so startup hooks can wait on `relay.waitReady()`.
  * `harness(relay)` returns the harness's own parts:
  * - `onHook(request)`: answers one parsed hook request; its result goes back to the hook. Without it the relay
@@ -122,7 +122,7 @@ export async function elicitThroughClient(relay, params, { signal } = {}) {
 export async function runHookRelay({
   name, host, approvalReason, command, cwd, env = process.env, hostPid = process.ppid, directory,
   shutdownDrainMs = SHUTDOWN_DRAIN_TIMEOUT_MS, createClient = createCuaClient, harness: setup,
-  hint = (app, lcu) => approvalHint(app, lcu, approvalReason), stripBrowserComplete = false, extraAgentHosts = [],
+  hint = (app, lcu) => approvalHint(app, lcu, approvalReason), stripBrowserComplete = false,
   listenEarly = false,
 }) {
   // Session id -> { active: {turnId, calls}, pending: {turnId, event}, cleaning, told }.
@@ -138,7 +138,7 @@ export async function runHookRelay({
     command, cwd, env, adapter: name,
     allowedOrigins: env.LCU_APPROVED_ORIGINS ? JSON.parse(env.LCU_APPROVED_ORIGINS) : [],
     onElicitation: (params, extra) => harness.onElicitation(params, extra),
-    stripBrowserComplete, extraAgentHosts,
+    stripBrowserComplete,
   });
 
   const stateOf = (sessionId) => {

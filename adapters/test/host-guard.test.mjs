@@ -74,8 +74,6 @@ test('known agent hosts and the detected host are refused, other apps are not', 
     assert.equal(agentHostReason(editor, { hosts: [], env: {} }), undefined, editor);
     assert.equal(agentHostReason(editor, { hosts: [{ bundleId: editor, name: 'Editor' }], env: {} }), 'Editor');
   }
-  assert.equal(agentHostReason('com.exafunction.windsurf', { hosts: [], env: {},
-    extraHosts: [['com.exafunction.windsurf', 'Devin Desktop or Windsurf']] }), 'Devin Desktop or Windsurf');
   assert.equal(KNOWN_AGENT_HOSTS.has('dev.zed.Zed'), false);
   assert.equal(agentHostReason('dev.zed.Zed', { hosts: [], env: {} }), undefined);
   assert.equal(agentHostReason('dev.zed.Zed', { hosts: [{ bundleId: 'dev.zed.Zed', name: 'Zed' }], env: {} }), 'Zed');

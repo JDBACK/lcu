@@ -850,7 +850,7 @@ export async function callOutcome(call) {
  */
 export function createCuaClient({
   command, cwd, env, onElicitation, allowedOrigins = [], adapter = 'client', log = openDiagnosticLog({ adapter }),
-  appBuild, stripBrowserComplete = false, extraAgentHosts = [],
+  appBuild, stripBrowserComplete = false,
 }) {
   if (!Array.isArray(command) || command.length === 0 || command.some(part => typeof part !== 'string' || !part)) {
     throw new TypeError('command must be a nonempty argv array');
@@ -892,7 +892,7 @@ export function createCuaClient({
   const elicitationHandler = async (request, extra) => {
     const params = request.params;
     // The approval log records the refusal (`agent_host_refused`); nothing is written to the TUI.
-    const refused = declineAgentHostApp(params, { report() {}, extraHosts: extraAgentHosts });
+    const refused = declineAgentHostApp(params, { report() {} });
     const origin = !refused && originApproval(params, approved);
     const entry = approvalLog.open(refused ? 'agent_host_refused' : origin ? 'browser_origin'
       : nativeAppApprovalOptions(params) ? 'native_app' : 'other', params);

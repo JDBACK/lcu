@@ -304,8 +304,13 @@ test('Devin continuation uses a fresh id even when the first Stop cleanup fails'
   h.hook('UserPromptSubmit', 'fail-once-session', 'p');
   await js(c, 'first');
   h.hook('Stop', 'fail-once-session', 'p');
+  // The fixture fails only the first turn_ended for this session, so one call so far means that Stop failed.
+  assert.deepEqual(ended(h), [['fail-once-session', 'p', 'Stop']]);
   h.hook('PreToolUse', 'fail-once-session', 'p');
   await js(c, 'continued');
+  // The failed end is retried for the same turn before the continuation runs under a fresh id.
+  assert.deepEqual(h.records().map(row => row.name), ['js', 'turn_ended', 'turn_ended', 'js']);
+  assert.deepEqual(ended(h), [['fail-once-session', 'p', 'Stop'], ['fail-once-session', 'p', 'Stop']]);
   const turns = turnsOf(h);
   assert.equal(turns[0][1], 'p');
   assert.match(turns[1][1], /^p:continuation:/);
@@ -616,12 +621,12 @@ test('Devin adds the manual approval hint when the form is not really shown', un
   }
 });
 
-test('Devin refuses approval for the ambiguous Devin Desktop/Windsurf bundle without asking the host', unix, async t => {
+test('Devin applies the standard host guard: an agent host app is declined without asking the host', unix, async t => {
   const h = host(t);
   let asked = false;
-  const c = await h.open({ onElicit: () => { asked = true; return { action: 'accept' }; } });
+  const c = await h.open({ onElicit: () => { asked = true; return { action: 'accept', content: { choice: 'session' } }; } });
   h.hook('UserPromptSubmit', 's', 'p');
-  const result = await js(c, 'approval-native-windsurf');
+  const result = await js(c, 'approval-native-host');
   assert.deepEqual(JSON.parse(result.content[0].text), { action: 'decline' });
   assert.equal(asked, false);
 });

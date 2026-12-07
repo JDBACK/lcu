@@ -443,6 +443,7 @@ test('Devin registers the relay and hooks at user scope, preserving other settin
   assert.deepEqual(await f.configure('devin', { env: { XDG_CONFIG_HOME: xdg } }), []);
   assert.equal(readJsonc(xdgMcp).mcpServers.lcu.description, 'Custom LCU note');
   assert.ok(existsSync(join(xdg, 'devin/config.json')));
+  await assert.rejects(f.configure('devin', { env: { XDG_CONFIG_HOME: 'relative/config' } }), /XDG_CONFIG_HOME must be absolute/);
 });
 
 test('Devin project scope writes local .devin MCP config and hooks, and replaces only its own hooks', async (t) => {

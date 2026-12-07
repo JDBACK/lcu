@@ -38,8 +38,6 @@ const LARGE_GUIDE_MIN_BYTES = 8_192;
 const COMPACT_OUTPUT_MAX_BYTES = 8_192;
 /** Devin matches LCU's tools with this regex in the registered PreToolUse hook. */
 export const DEVIN_TOOL_MATCHER = '^mcp__lcu__(js|js_reset)$';
-/** Devin Desktop currently uses the same bundle id as Windsurf; in a Devin adapter it is blocked fail-closed. */
-export const DEVIN_EXTRA_AGENT_HOSTS = [['com.exafunction.windsurf', 'Devin Desktop or Windsurf']];
 
 const asError = (error) => (error instanceof Error ? error.message : String(error));
 
@@ -133,7 +131,7 @@ export async function runDevinRelay({ env = process.env, directory = controlDire
   const traceparent = typeof env.DEVIN_TRACEPARENT === 'string' && env.DEVIN_TRACEPARENT ? env.DEVIN_TRACEPARENT : null;
   return runHookRelay({
     ...options, env, directory, name: 'devin', host: 'Devin', approvalReason: APPROVAL_REASON,
-    stripBrowserComplete: true, extraAgentHosts: DEVIN_EXTRA_AGENT_HOSTS, listenEarly: true,
+    stripBrowserComplete: true, listenEarly: true,
     harness: (relay) => {
       const { client, sessions, stateOf, finish, scheduleFinish, isReady, waitReady } = relay;
       let current;
@@ -328,7 +326,7 @@ function askSocket(socketPath, request, timeoutMs) {
   });
 }
 
-async function deliverToRelays(payload, { directory, parent, ancestors, timeoutMs, cachedPids }) {
+async function deliverToRelays(payload, { directory, ancestors, timeoutMs, cachedPids }) {
   let names;
   try {
     if (!statSync(directory).isDirectory()) return [];
@@ -435,7 +433,7 @@ export async function runDevinHook({
   const cachedPids = Number.isInteger(parent) && parent > 1 ? [parent] : [];
   const hookBudgetMs = Math.max(1_000, (HOOK_TIMEOUTS[event] - 2) * 1_000);
   const deliver = (timeoutMs) => deliverToRelays(payload, {
-    directory, parent, ancestors: HOOK_ANCESTORS, timeoutMs, cachedPids,
+    directory, ancestors: HOOK_ANCESTORS, timeoutMs, cachedPids,
   });
 
   let results;

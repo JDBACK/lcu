@@ -120,10 +120,9 @@ function sameId(a, b) {
 }
 
 /** Why `app` (a bundle id) must not be approved, or undefined if it may be. */
-export function agentHostReason(app, { hosts, env = process.env, extraHosts = [] } = {}) {
+export function agentHostReason(app, { hosts, env = process.env } = {}) {
   if (typeof app !== 'string' || !app || env?.[ALLOW_ENV] === '1') return undefined;
   for (const host of hosts ?? detectHostApps()) if (sameId(host.bundleId, app)) return host.name;
-  for (const [id, name] of extraHosts) if (sameId(id, app)) return name;
   for (const [id, name] of KNOWN_AGENT_HOSTS) if (sameId(id, app)) return name;
   return undefined;
 }

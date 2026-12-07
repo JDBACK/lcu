@@ -316,7 +316,7 @@ export function installerEnvironment(home, names, environ = process.env) {
   if (names.includes('hermes')) supported.push('HERMES_HOME');
   if (names.includes('omp')) supported.push('PI_CODING_AGENT_DIR');
   if (names.includes('dsh')) supported.push('DSH_HOME');
-  if (['opencode', 'vscode', 'copilot-cli'].some((name) => names.includes(name))) supported.push('XDG_CONFIG_HOME');
+  if (['opencode', 'vscode', 'copilot-cli', 'devin'].some((name) => names.includes(name))) supported.push('XDG_CONFIG_HOME');
   for (const variable of supported) {
     if (env[variable] && !isAbsolute(env[variable])) throw new Error(`${variable} must be absolute.`);
   }
@@ -1176,8 +1176,12 @@ export const ANTIGRAVITY_APPROVAL_WARNING = 'Warning: Antigravity CLI cancels LC
   'app until you revoke it with `lcu apps revoke <App>`. List allowed apps with `lcu apps`.';
 export const ANTIGRAVITY_CONTINUE_QUESTION = 'Continue? [y/N] ';
 
-/** Printed by setup for Devin, never to a model: Devin CLI currently cancels LCU's per-app approval prompt. */
-export const DEVIN_APPROVAL_WARNING = 'Warning: Devin CLI currently cancels LCU\'s per-app approval prompt. When Devin does not show an ' +
+/**
+ * Printed by setup for Devin, never to a model: in direct `devin acp`, Devin CLI 3000.16.16 declined LCU's per-app
+ * approval prompt without showing it; the interactive TUI has not been tested.
+ */
+export const DEVIN_APPROVAL_WARNING = 'Warning: in direct `devin acp` mode, Devin CLI declined LCU\'s per-app approval prompt without ' +
+  'showing it (the interactive TUI has not been tested). When Devin does not show an ' +
   'approval prompt, the model is told to run `lcu apps allow <App>` itself; each approval (Touch ID or password) ' +
   'allows that app until you revoke it with `lcu apps revoke <App>`. List allowed apps with `lcu apps`.';
 export const DEVIN_CONTINUE_QUESTION = 'Continue? [y/N] ';

@@ -330,7 +330,6 @@ export function configureAntigravity(home, command, node, release, { scope = 'us
   return { mcpPath, hooksPath };
 }
 
-
 export const DEVIN_SERVER = 'lcu';
 export const DEVIN_DESCRIPTION = 'LCU local computer use (original Codex runtime)';
 /** The Devin hook events the relay's `--hook` mode handles, with Devin's timeout for each, in seconds. */
