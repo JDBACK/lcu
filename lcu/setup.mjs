@@ -15,7 +15,7 @@ import { install as installApprovalMod } from './claude_mod.mjs';
 import { install as hideHostOnlyTools } from './claude_visibility.mjs';
 import { accountHome, isFile, lstat, real, shellQuote } from './fsutil.mjs';
 import { approvalNote, question as crossTurnQuestion, readCrossTurn, setCrossTurn } from './cross_turn.mjs';
-import { configureAntigravity, configureDsh, configureGrok, configureHermes, configureJunie, configureOmp, DSH_DEFAULT_PROFILE, dshExecutable, validDshProfile } from './harness_setup.mjs';
+import { configureAntigravity, configureDevin, configureDsh, configureGrok, configureHermes, configureJunie, configureOmp, DSH_DEFAULT_PROFILE, dshExecutable, validDshProfile } from './harness_setup.mjs';
 import { withLock } from './lock.mjs';
 import { ask, say, warn } from './terminal.mjs';
 
@@ -42,11 +42,12 @@ export const CLIENTS = {
   hermes: { label: 'Hermes', executable: 'hermes', detectPath: '.hermes', mcpAgent: '' },
   dsh: { label: 'DeepSeek Harness', executable: 'dsh', detectPath: '.dsh', mcpAgent: '' },
   grok: { label: 'Grok CLI', executable: 'grok', detectPath: '.grok', mcpAgent: '', platforms: ['darwin'] },
-  // Junie's and Antigravity's relays meet their hooks on a Unix socket.
+  // Junie's, Antigravity's and Devin's relays meet their hooks on a Unix socket.
   junie: { label: 'Junie', executable: 'junie', detectPath: '.junie', mcpAgent: '', platforms: ['darwin', 'linux'] },
   antigravity: { label: 'Antigravity', executable: 'agy',
     detectPath: ['.gemini/antigravity', '.gemini/antigravity-cli', '.gemini/antigravity-ide', '.gemini/config'], mcpAgent: '',
     platforms: ['darwin', 'linux'] },
+  devin: { label: 'Devin', executable: 'devin', detectPath: '.config/devin', mcpAgent: '', platforms: ['darwin', 'linux'] },
 };
 const PLATFORM_NAMES = { darwin: 'macOS', linux: 'Linux', win32: 'Windows' };
 /** Whether client `name` can be set up on this platform. */
@@ -55,7 +56,7 @@ const supportedHere = (name) => !CLIENTS[name].platforms || CLIENTS[name].platfo
 export const supportedClients = () => Object.keys(CLIENTS).filter(supportedHere);
 export const ALIASES = { claude: 'claude-code', 'oh-my-pi': 'omp', 'hermes-agent': 'hermes', 'deepseek-harness': 'dsh', agy: 'antigravity' };
 // Harnesses whose native registration needs their own executable; Codex and Claude Code register through
-// add-mcp and their config files, and Junie and Antigravity through their config files, without the CLI installed.
+// add-mcp and their config files, and Junie, Antigravity and Devin through their config files, without the CLI installed.
 const NEEDS_BINARY = ['pi', 'omp', 'hermes', 'dsh', 'grok'];
 // Native harness plugins are profile-scoped, and Junie reads hooks only from the user's config; project scope is
 // unsupported.
@@ -576,6 +577,17 @@ export async function configure(names, home, command, toolsRoot, releaseRoot,
     if (name === 'antigravity') {
       try {
         const { mcpPath, hooksPath } = configureAntigravity(home, command, node, releaseRoot, { scope, project });
+        say(`${client.label}: MCP server registered in ${mcpPath}; turn hooks in ${hooksPath}.`);
+      } catch (error) {
+        fail(name, 'MCP', error);
+        continue;
+      }
+      applyApproval(name);
+      continue;
+    }
+    if (name === 'devin') {
+      try {
+        const { mcpPath, hooksPath } = configureDevin(home, command, node, releaseRoot, { scope, project, env });
         say(`${client.label}: MCP server registered in ${mcpPath}; turn hooks in ${hooksPath}.`);
       } catch (error) {
         fail(name, 'MCP', error);
@@ -1164,6 +1176,12 @@ export const ANTIGRAVITY_APPROVAL_WARNING = 'Warning: Antigravity CLI cancels LC
   'app until you revoke it with `lcu apps revoke <App>`. List allowed apps with `lcu apps`.';
 export const ANTIGRAVITY_CONTINUE_QUESTION = 'Continue? [y/N] ';
 
+/** Printed by setup for Devin, never to a model: Devin CLI currently cancels LCU's per-app approval prompt. */
+export const DEVIN_APPROVAL_WARNING = 'Warning: Devin CLI currently cancels LCU\'s per-app approval prompt. When Devin does not show an ' +
+  'approval prompt, the model is told to run `lcu apps allow <App>` itself; each approval (Touch ID or password) ' +
+  'allows that app until you revoke it with `lcu apps revoke <App>`. List allowed apps with `lcu apps`.';
+export const DEVIN_CONTINUE_QUESTION = 'Continue? [y/N] ';
+
 async function registerLocked(args, account, home, names, missing, register, paths) {
   const { releaseRoot, desktopCommand, directRuntime, toolsRoot, setupCommand, setupEnvironment, crossTurn } = paths;
   const state = loadSetupState(home);
@@ -1228,7 +1246,8 @@ async function registerLocked(args, account, home, names, missing, register, pat
       codex: 'Codex: `approval_mode = "approve"` for the `js` and `js_reset` tools of `[mcp_servers.lcu]`',
       omp: 'Oh My Pi: `tools.approval` `js` and `js_reset` set to `allow`',
       junie: 'Junie: allowlist `mcpTools` rules for exactly `lcu:js` and `lcu:js_reset`',
-      antigravity: 'Antigravity CLI: `permissions.allow` rules for exactly `mcp(lcu/js)` and `mcp(lcu/js_reset)`' };
+      antigravity: 'Antigravity CLI: `permissions.allow` rules for exactly `mcp(lcu/js)` and `mcp(lcu/js_reset)`',
+      devin: 'Devin: `permissions.allow` rules for exactly `mcp__lcu__js` and `mcp__lcu__js_reset`' };
     const chosen = names.filter((name) => entries[name]).map((name) => entries[name]);
     say('Approval mode auto: add only LCU\'s own entries so its tools run without a per-call harness prompt' +
       (chosen.length ? `: ${chosen.join('; ')}` : '') + '. ' +
@@ -1273,6 +1292,18 @@ async function registerLocked(args, account, home, names, missing, register, pat
       !['y', 'yes'].includes((await seams.ask(ANTIGRAVITY_CONTINUE_QUESTION)).trim().toLowerCase())) {
       names = names.filter((name) => name !== 'antigravity');
       say('Antigravity skipped; it will not be registered.');
+      if (!names.length) {
+        say('Cancelled; no agent configuration changed.');
+        return 'cancelled';
+      }
+    }
+  }
+  if (names.includes('devin') && !args.export) {
+    warn(DEVIN_APPROVAL_WARNING);
+    if (!args.yes && seams.interactive() &&
+      !['y', 'yes'].includes((await seams.ask(DEVIN_CONTINUE_QUESTION)).trim().toLowerCase())) {
+      names = names.filter((name) => name !== 'devin');
+      say('Devin skipped; it will not be registered.');
       if (!names.length) {
         say('Cancelled; no agent configuration changed.');
         return 'cancelled';
