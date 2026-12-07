@@ -128,6 +128,7 @@ export function promoteCompactFirstJsOutput(result) {
  */
 export async function runDevinRelay({ env = process.env, directory = controlDirectory({ env }), ...options } = {}) {
   const { elicitThroughClient, runHookRelay } = await import('./hook-relay.mjs');
+  const { APP_UPDATED_RESTART_TEXT } = await import('./client.mjs');
   const traceparent = typeof env.DEVIN_TRACEPARENT === 'string' && env.DEVIN_TRACEPARENT ? env.DEVIN_TRACEPARENT : null;
   return runHookRelay({
     ...options, env, directory, name: 'devin', host: 'Devin', approvalReason: APPROVAL_REASON,
@@ -269,6 +270,12 @@ export async function runDevinRelay({ env = process.env, directory = controlDire
         onElicitation: (params, extra) => elicitThroughClient(relay, params, extra),
         formatResult: (_sessionId, tool, result) => {
           if (tool === 'js_reset') {
+            expectFirstJsGuide = true;
+            return result;
+          }
+          // After an app update the shared client restarts the original server, whose first js call leads with the
+          // guide again.
+          if (tool === 'js' && result?.isError && result.content?.[0]?.text === APP_UPDATED_RESTART_TEXT) {
             expectFirstJsGuide = true;
             return result;
           }

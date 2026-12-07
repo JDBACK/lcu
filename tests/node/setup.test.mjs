@@ -647,8 +647,21 @@ test('Windows setup leaves out Junie, Antigravity and Devin: all and auto skip t
   assert.throws(() => check('--agent', 'codex', '--agent', 'junie'), /Junie cannot be set up on Windows yet/);
   assert.throws(() => check('--agent', 'devin'), /^Error: Devin cannot be set up on Windows yet\.$/);
   override(t, process, 'platform', 'darwin');
-  assert.deepEqual(setup.detect(home).filter((name) => ['junie', 'antigravity', 'devin'].includes(name)), ['junie', 'antigravity', 'devin']);
+  assert.deepEqual(setup.detect(home, {}).filter((name) => ['junie', 'antigravity', 'devin'].includes(name)), ['junie', 'antigravity', 'devin']);
   assert.deepEqual(setup.supportedClients(), Object.keys(setup.CLIENTS));
+});
+
+test('auto detection finds Devin under an absolute XDG_CONFIG_HOME, as registration does', (t) => {
+  const home = temporary(t);
+  const xdg = join(home, 'custom-config');
+  mkdirSync(join(xdg, 'devin'), { recursive: true });
+  override(t, setup.seams, 'which', () => null);
+  override(t, process, 'platform', 'darwin');
+  assert.ok(setup.detect(home, { XDG_CONFIG_HOME: xdg }).includes('devin'));
+  assert.ok(!setup.detect(home, {}).includes('devin'));
+  assert.ok(!setup.detect(home, { XDG_CONFIG_HOME: 'custom-config' }).includes('devin'));
+  mkdirSync(join(home, '.config/devin'), { recursive: true });
+  assert.ok(setup.detect(home, { XDG_CONFIG_HOME: 'custom-config' }).includes('devin'));
 });
 
 test('Linux setup leaves out Grok: all skips it, and naming it fails validation', (t) => {

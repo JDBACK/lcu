@@ -223,7 +223,7 @@ In direct `devin acp` mode (and any desktop or IDE host that omits `DEVIN_TRACEP
 
 Original `js` and `js_reset` descriptors pass through unchanged, including top-level `oneOf`. The shared client removes only the exact ChatGPT-desktop task-completion section carrying `::browser-complete` (`stripBrowserComplete` in `adapters/client.mjs`). If lazy startup misses every instruction hook, the first tool result prepends the unchanged original instructions under `LCU: Computer Use instructions for this session:`.
 
-On the first `js` call after connect or `js_reset`, the original runtime prepends a large API guide (`>= 8 KiB`) ahead of the call output, and Devin writes large tool results to an overflow file with only the head inline. When the call succeeds with compact output (`<= 8 KiB` of text) after a large leading guide, `promoteCompactFirstJsOutput` moves that compact output ahead of the guide without dropping or editing any original content, keeping the result readable inline without an overflow read turn.
+On the first `js` call after connect, `js_reset` or the shared client's restart after an app update, the original runtime prepends a large API guide (`>= 8 KiB`) ahead of the call output, and Devin writes large tool results to an overflow file with only the head inline. When the call succeeds with compact output (`<= 8 KiB` of text) after a large leading guide, `promoteCompactFirstJsOutput` moves that compact output ahead of the guide without dropping or editing any original content, keeping the result readable inline without an overflow read turn.
 
 ### Approvals and host guard
 

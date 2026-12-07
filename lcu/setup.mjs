@@ -15,7 +15,7 @@ import { install as installApprovalMod } from './claude_mod.mjs';
 import { install as hideHostOnlyTools } from './claude_visibility.mjs';
 import { accountHome, isFile, lstat, real, shellQuote } from './fsutil.mjs';
 import { approvalNote, question as crossTurnQuestion, readCrossTurn, setCrossTurn } from './cross_turn.mjs';
-import { configureAntigravity, configureDevin, configureDsh, configureGrok, configureHermes, configureJunie, configureOmp, DSH_DEFAULT_PROFILE, dshExecutable, validDshProfile } from './harness_setup.mjs';
+import { configureAntigravity, configureDevin, configureDsh, configureGrok, configureHermes, configureJunie, configureOmp, devinConfigRoot, DSH_DEFAULT_PROFILE, dshExecutable, validDshProfile } from './harness_setup.mjs';
 import { withLock } from './lock.mjs';
 import { ask, say, warn } from './terminal.mjs';
 
@@ -47,7 +47,8 @@ export const CLIENTS = {
   antigravity: { label: 'Antigravity', executable: 'agy',
     detectPath: ['.gemini/antigravity', '.gemini/antigravity-cli', '.gemini/antigravity-ide', '.gemini/config'], mcpAgent: '',
     platforms: ['darwin', 'linux'] },
-  devin: { label: 'Devin', executable: 'devin', detectPath: '.config/devin', mcpAgent: '', platforms: ['darwin', 'linux'] },
+  // Devin's config directory follows XDG_CONFIG_HOME (devinConfigRoot), so detect() resolves it per environment.
+  devin: { label: 'Devin', executable: 'devin', mcpAgent: '', platforms: ['darwin', 'linux'] },
 };
 const PLATFORM_NAMES = { darwin: 'macOS', linux: 'Linux', win32: 'Windows' };
 /** Whether client `name` can be set up on this platform. */
@@ -943,10 +944,13 @@ function validateAgentScope(names, scope) {
   }
 }
 
-export const detect = (home) => Object.entries(CLIENTS)
+const detectPaths = (name, client, home, env) => (name === 'devin' ? [devinConfigRoot(home, { env })]
+  : (Array.isArray(client.detectPath) ? client.detectPath : [client.detectPath]).map((path) => join(home, path)));
+
+export const detect = (home, env = process.env) => Object.entries(CLIENTS)
   .filter(([name]) => supportedHere(name))
   .filter(([name, client]) => (name === 'dsh' ? dshExecutable(home) : seams.which(client.executable)) ||
-    (Array.isArray(client.detectPath) ? client.detectPath : [client.detectPath]).some((path) => existsSync(join(home, path))))
+    detectPaths(name, client, home, env).some((path) => existsSync(path)))
   .map(([name]) => name);
 
 async function chooseAgents(home) {

@@ -402,7 +402,6 @@ test('the Antigravity hook table agrees with the relay', () => {
   assert.deepEqual(events, Object.keys(ANTIGRAVITY_HOOKS));
 });
 
-
 test('Devin registers the relay and hooks at user scope, preserving other settings, XDG_CONFIG_HOME, and JSONC values', async (t) => {
   const f = fixture(t, 'release with space');
   const mcpPath = join(f.home, '.config/devin/mcp_config.json');

@@ -548,6 +548,56 @@ test('Devin preserves first-call guide promotion past errors, isolates non-abort
   await new Promise(resolve => endProc.once('exit', resolve));
 });
 
+test('Devin promotes compact output past the guide again after an app-update restart', unix, async t => {
+  const home = mkdtempSync(join(tmpdir(), 'lcu-devin-restart-'));
+  const sockDir = join(home, 'sock');
+  const clientUrl = new URL('../client.mjs', import.meta.url).href;
+  const script = `
+    import { APP_UPDATED_RESTART_TEXT } from ${JSON.stringify(clientUrl)};
+    import { runDevinRelay } from ${JSON.stringify(relayUrl)};
+    const guide = { type: 'text', text: 'G'.repeat(12_000) };
+    const relay = await runDevinRelay({
+      env: process.env,
+      directory: ${JSON.stringify(sockDir)},
+      hostPid: process.ppid,
+      command: ['fake'],
+      createClient: () => ({
+        async connect() {},
+        get instructions() { return 'Guide.'; },
+        publicTools() { return [{ name: 'js', description: 'Run JS', inputSchema: { type: 'object' } }]; },
+        async close() {},
+        async call(name, args) {
+          if (args.code === 'app-updated') return { isError: true, content: [{ type: 'text', text: APP_UPDATED_RESTART_TEXT }] };
+          return { content: [guide, { type: 'text', text: 'OUT' }] };
+        },
+        async turnEnded() {},
+      }),
+    });
+    process.stdin.once('end', () => relay.close().finally(() => process.exit(0)));
+  `;
+  const env = { ...isolatedEnv(home), DEVIN_TRACEPARENT: 'restart-trace', LCU_DEVIN_CONTROL_DIR: sockDir };
+  const client = new Client({ name: 'devin-restart', version: '1' }, { capabilities: {} });
+  t.after(async () => {
+    await client.close();
+    rmSync(home, { recursive: true, force: true });
+  });
+  await client.connect(new StdioClientTransport({
+    command: process.execPath, args: ['--input-type=module', '-e', script], env, stderr: 'pipe',
+  }));
+  const res = spawnSync(process.execPath, [relay, '--hook'], {
+    env, encoding: 'utf8', timeout: 10000,
+    input: JSON.stringify({ hook_event_name: 'UserPromptSubmit', session_id: 's', prompt_id: 'p' }),
+  });
+  assert.equal(res.status, 0, res.stderr);
+  const texts = result => result.content.map(item => item.text.length > 20 ? 'GUIDE' : item.text);
+  assert.deepEqual(texts(await js(client, 'first')), ['OUT', 'GUIDE']);
+  assert.deepEqual(texts(await js(client, 'second')), ['GUIDE', 'OUT']);
+  const restarted = await js(client, 'app-updated');
+  assert.equal(restarted.isError, true);
+  assert.deepEqual(texts(await js(client, 'after-restart')), ['OUT', 'GUIDE']);
+  assert.deepEqual(texts(await js(client, 'later')), ['GUIDE', 'OUT']);
+});
+
 test('Devin forwards a real native approval form, persists audio, and honors LCU_APPROVED_ORIGINS', unix, async t => {
   const h = host(t);
   let answer;
